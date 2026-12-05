@@ -33,7 +33,7 @@
   async function fetchText(path) {
     // 1) Same-origin fetch from the page (works for public and private repos).
     try {
-      const res = await fetch(path, { credentials: 'same-origin' });
+      const res = await fetch(location.origin + path, { credentials: 'same-origin' });
       if (res.ok) return await res.text();
     } catch {
       /* fall through */

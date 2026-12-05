@@ -21,7 +21,7 @@ file or pull request diff, searches all of it, and jumps to each match.
 
 ## Install
 
-Works in **Chrome, Edge, Dia, Brave, Arc** and other Chromium-based browsers.
+Works in **Chrome, Edge, Dia, Brave, Arc** and other Chromium-based browsers, and in **Firefox** (see [Firefox](#firefox)).
 
 > **Edge:** a Microsoft Edge Add-ons store listing is in review. Until it's live,
 > use the steps below. Chrome Web Store: not yet available.
@@ -62,6 +62,17 @@ automatically. Watch the repo (**Watch → Custom → Releases**) to be notified
   normal for extensions loaded this way. Click the **✕** to dismiss it, not *Disable*.
 - To remove it, click **Remove** on the extension in the extensions page.
 
+### Firefox
+A Firefox Add-ons listing is on the way. Firefox only installs add-ons permanently
+once Mozilla has signed them, so until the listing is live you can try it for the
+current session:
+1. Download `full-file-search-for-github-<version>-firefox.zip` from the
+   [latest release](https://github.com/mobashir-raza-vst-au4/github-search-ext/releases/latest).
+2. Open `about:debugging#/runtime/this-firefox`.
+3. Click **Load Temporary Add-on…** and select the zip file.
+
+It stays installed until you quit Firefox. Requires Firefox 140 or newer.
+
 ## Use
 Click **🔍 Search file** / **🔍 Search PR changes** (bottom right), or press
 **⌥⇧F** (Alt+Shift+F on Windows/Linux).
@@ -79,6 +90,6 @@ to build the store/release zip into `dist/`.
 - `search.js`: search and diff parsing (also runs in Node for testing)
 - `background.js`: loads the raw file or diff when the page can't
 - `content.css`: styles that follow GitHub's light/dark theme
-- `store/`: store listing text, screenshots, logo, and `build.sh` to make the upload zip
+- `store/`: store listing text (Chrome/Edge and Firefox), screenshots, logo, and `build.sh` to build the zips
 
 _Not affiliated with or endorsed by GitHub, Inc._
