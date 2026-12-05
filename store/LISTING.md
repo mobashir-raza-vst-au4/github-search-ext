@@ -56,7 +56,8 @@ This extension is not affiliated with or endorsed by GitHub, Inc.
 
 ## Icons / logo
 - Chrome store icon: `icons/icon128.png` (already inside the zip)
-- Edge store logo: `store/logo-300.png` (300×300)
+- Edge store logo: `store/logo-300.png` (300×300), goes in **Extension logo**
+- Small promotional tile (optional, Chrome and Edge): `store/promo-small-440x280.png` (440×280)
 
 ## Homepage / support URL
 https://github.com/mobashir-raza-vst-au4/github-search-ext
