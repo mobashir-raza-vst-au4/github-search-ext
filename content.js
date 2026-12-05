@@ -1,4 +1,4 @@
-// GitHub Full-File Search: a search panel for GitHub file pages and pull
+// Full-File Search for GitHub: a search panel for GitHub file pages and pull
 // request "Files changed" pages. It searches the full text, not just the
 // lines GitHub has drawn on screen.
 (() => {
