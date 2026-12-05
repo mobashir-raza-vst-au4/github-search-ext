@@ -1,6 +1,6 @@
 # Store listing: copy and paste
 
-Upload file: `dist/full-file-search-for-github-<version>.zip` (build it with `store/build.sh`).
+Upload file: `dist/full-file-search-for-github-<version>.zip (currently 1.3.1)` (build it with `store/build.sh`).
 Use the same zip for both stores.
 
 ---
