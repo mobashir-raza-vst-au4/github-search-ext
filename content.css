@@ -1,0 +1,122 @@
+.ghfs-fab {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 2147483000;
+  padding: 8px 14px;
+  border-radius: 20px;
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  background: var(--bgColor-default, #fff);
+  color: var(--fgColor-default, #1f2328);
+  font: 500 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  cursor: pointer;
+}
+.ghfs-fab:hover { background: var(--bgColor-muted, #f6f8fa); }
+
+.ghfs-panel {
+  position: fixed;
+  top: 72px;
+  right: 20px;
+  z-index: 2147483001;
+  width: 440px;
+  max-height: calc(100vh - 120px);
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  background: var(--bgColor-default, #fff);
+  color: var(--fgColor-default, #1f2328);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.ghfs-row { display: flex; align-items: center; gap: 4px; }
+.ghfs-row2 { justify-content: flex-end; }
+
+.ghfs-input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  background: var(--bgColor-default, #fff);
+  color: inherit;
+  font: 13px ui-monospace, SFMono-Regular, Menlo, monospace;
+  outline: none;
+}
+.ghfs-input:focus { border-color: var(--fgColor-accent, #0969da); }
+
+.ghfs-toggle, .ghfs-nav {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  font: 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+  cursor: pointer;
+}
+.ghfs-toggle:hover, .ghfs-nav:hover { background: var(--bgColor-muted, #f6f8fa); }
+.ghfs-toggle[aria-pressed="true"] {
+  border-color: var(--fgColor-accent, #0969da);
+  background: var(--bgColor-accent-muted, #ddf4ff);
+  color: var(--fgColor-accent, #0969da);
+}
+
+.ghfs-count { margin-right: auto; color: var(--fgColor-muted, #59636e); font-size: 12px; }
+
+.ghfs-status { display: none; font-size: 12px; color: var(--fgColor-muted, #59636e); }
+.ghfs-status.ghfs-error { color: var(--fgColor-danger, #d1242f); }
+
+.ghfs-list { overflow-y: auto; min-height: 0; }
+.ghfs-item {
+  display: flex;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  font: 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre;
+  overflow: hidden;
+}
+.ghfs-item:hover { background: var(--bgColor-muted, #f6f8fa); }
+.ghfs-item.ghfs-active { background: var(--bgColor-accent-muted, #ddf4ff); }
+.ghfs-ln { flex: none; width: 52px; text-align: right; color: var(--fgColor-muted, #59636e); }
+.ghfs-snip { overflow: hidden; text-overflow: ellipsis; }
+.ghfs-snip mark { background: #fff8c5; color: #1f2328; border-radius: 2px; }
+.ghfs-more { padding: 6px; font-size: 12px; color: var(--fgColor-muted, #59636e); }
+
+.ghfs-file {
+  position: sticky;
+  top: 0;
+  padding: 6px 6px 3px;
+  background: var(--bgColor-default, #fff);
+  font: 600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-bottom: 1px solid var(--borderColor-muted, #d8dee4);
+}
+.ghfs-add .ghfs-ln { color: var(--fgColor-success, #1a7f37); }
+.ghfs-del .ghfs-ln { color: var(--fgColor-danger, #d1242f); }
+.ghfs-flash, .ghfs-flash > td {
+  outline: 2px solid var(--fgColor-accent, #0969da);
+  outline-offset: -2px;
+  background-color: var(--bgColor-attention-muted, #fff8c5) !important;
+}
+.ghfs-section {
+  padding: 6px 6px 2px;
+  font: 600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--fgColor-muted, #59636e);
+}
+.ghfs-fileitem { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.ghfs-fdir { color: var(--fgColor-muted, #59636e); }
+.ghfs-fname { font-weight: 600; }
+.ghfs-count { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ghfs-ver { font-size: 11px; color: var(--fgColor-muted, #59636e); margin-right: 4px; }

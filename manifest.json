@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "GitHub Full-File Search",
+  "version": "1.2.4",
+  "description": "Search the whole of a large file or pull request diff on GitHub, including the lines Cmd+F can't see.",
+  "permissions": [],
+  "host_permissions": [
+    "https://github.com/*",
+    "https://raw.githubusercontent.com/*",
+    "https://patch-diff.githubusercontent.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://github.com/*"],
+      "js": ["search.js", "content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}
