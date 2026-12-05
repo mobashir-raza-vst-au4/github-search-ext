@@ -40,8 +40,7 @@ https://github.com/mobashir-raza-vst-au4/github-search-ext/issues
 https://github.com/mobashir-raza-vst-au4/github-search-ext
 
 ## License
-AMO asks you to choose one. The repo doesn't have a license yet; pick one here and
-add a matching LICENSE file to the repo (MIT is the common choice for small open-source tools).
+**MIT License** (matches the repo's LICENSE file).
 
 ## Privacy policy
 Tick "This add-on has a privacy policy" and paste the text of `PRIVACY.md`.

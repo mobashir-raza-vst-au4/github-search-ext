@@ -92,4 +92,7 @@ to build the store/release zip into `dist/`.
 - `content.css`: styles that follow GitHub's light/dark theme
 - `store/`: store listing text (Chrome/Edge and Firefox), screenshots, logo, and `build.sh` to build the zips
 
+## License
+[MIT](LICENSE)
+
 _Not affiliated with or endorsed by GitHub, Inc._
