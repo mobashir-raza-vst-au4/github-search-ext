@@ -19,6 +19,49 @@ file or pull request diff, searches all of it, and jumps to each match.
 - Match case, whole word and regex. Works with private repos using your GitHub sign-in.
 - Everything runs locally: no tracking, no data collected. See [PRIVACY.md](PRIVACY.md).
 
+## Install
+
+Works in **Chrome, Edge, Dia, Brave, Arc** and other Chromium-based browsers.
+
+> **Edge:** a Microsoft Edge Add-ons store listing is in review. Until it's live,
+> use the steps below. Chrome Web Store: not yet available.
+
+### 1. Download
+Go to the **[latest release](https://github.com/mobashir-raza-vst-au4/github-search-ext/releases/latest)**
+and download `full-file-search-for-github-<version>.zip` under **Assets**.
+
+### 2. Unzip it to a folder you'll keep
+Double-click the zip (Mac) or right-click → **Extract All** (Windows).
+Move the extracted folder somewhere permanent, e.g. `Documents/Extensions/full-file-search`.
+**Don't delete this folder.** The browser loads the extension from it.
+
+### 3. Load it in your browser
+1. Open the extensions page by typing it in the address bar:
+   - Chrome / Dia / Arc: `chrome://extensions`
+   - Edge: `edge://extensions`
+   - Brave: `brave://extensions`
+2. Turn on **Developer mode** (a toggle, usually top right; bottom left in Edge).
+3. Click **Load unpacked** and select the folder from step 2: the one that
+   contains `manifest.json`.
+4. "Full-File Search for GitHub" appears in the list. Optionally pin it from the
+   puzzle-piece menu.
+
+### 4. Try it
+Open any file on GitHub (a URL containing `/blob/`) or a pull request's
+**Files changed** tab, then click **🔍 Search file** / **🔍 Search PR changes**
+at the bottom right. If the page was already open, refresh it first.
+
+### Updating to a new version
+Download the new zip from [Releases](https://github.com/mobashir-raza-vst-au4/github-search-ext/releases),
+replace the contents of your folder with the new files, then click **↻ reload**
+on the extension in the extensions page. Extensions loaded this way don't update
+automatically. Watch the repo (**Watch → Custom → Releases**) to be notified.
+
+### Notes
+- Chrome may show a "Disable developer mode extensions" message at startup. That's
+  normal for extensions loaded this way. Click the **✕** to dismiss it, not *Disable*.
+- To remove it, click **Remove** on the extension in the extensions page.
+
 ## Use
 Click **🔍 Search file** / **🔍 Search PR changes** (bottom right), or press
 **⌥⇧F** (Alt+Shift+F on Windows/Linux).
@@ -26,10 +69,9 @@ Click **🔍 Search file** / **🔍 Search PR changes** (bottom right), or press
 - **Aa** match case, **ab** whole word, **.\*** regex
 - Select text before opening the panel and it's used as the search.
 
-## Install from source
-1. Open `chrome://extensions` (or `edge://extensions`; Dia, Brave and Arc work too)
-2. Turn on **Developer mode**
-3. Click **Load unpacked** and pick this folder
+## Development
+Clone the repo and **Load unpacked** the repo folder itself. Run `sh store/build.sh`
+to build the store/release zip into `dist/`.
 
 ## Files
 - `manifest.json`: extension config
