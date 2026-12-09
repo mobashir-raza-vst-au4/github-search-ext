@@ -73,6 +73,7 @@
 
   async function loadHiddenLines(info, data, onProgress) {
     if (data.hidden) return data.hidden; // already loading or loaded
+    data.hiddenLoading = true;
     data.hidden = (async () => {
       const files = data.files.filter((f) => data.fileStatus[f] === 'modified').slice(0, MAX_FULL_FILES);
       if (!files.length) return { done: 0, total: 0 };
@@ -97,6 +98,14 @@
       await Promise.all([worker(), worker(), worker(), worker()]);
       return { done, total: files.length };
     })();
+    data.hidden.then(
+      () => (data.hiddenLoading = false),
+      () => {
+        // Let the next search panel open try again.
+        data.hiddenLoading = false;
+        data.hidden = null;
+      }
+    );
     return data.hidden;
   }
 
@@ -396,7 +405,7 @@
   function updateCount() {
     const n = state.matches.length;
     if (!panel.input.value) panel.count.textContent = '';
-    else if (!n) panel.count.textContent = 'No results';
+    else if (!n) panel.count.textContent = state.data?.hiddenLoading ? 'No results yet, still searching…' : 'No results';
     else {
       let files = '';
       if (state.data.meta) {
@@ -551,23 +560,54 @@
     return clicked;
   }
 
-  // Click GitHub's "expand" buttons in a file to reveal hidden unchanged lines.
-  // Prefers "expand all" style buttons; skips file collapse/expand toggles.
-  function clickExpanders(fileEl) {
-    const label = (b) => `${b.getAttribute('aria-label') || ''} ${b.title || ''} ${b.textContent || ''}`;
+  // The new-file (right side) line number of a line-number cell, or null.
+  function rightLineNumber(cell) {
+    const side = cell.getAttribute('data-diff-side');
+    if (side && side !== 'right') return null;
+    const m = (cell.id || '').match(/R(\d+)$/);
+    if (m) return +m[1];
+    if (!side && !cell.classList.contains('js-blob-rnum')) return null;
+    const n = parseInt((cell.getAttribute('data-line-number') ?? cell.textContent).trim(), 10);
+    return isNaN(n) ? null : n;
+  }
+
+  function isExpander(b) {
+    const label = `${b.getAttribute('aria-label') || ''} ${b.title || ''} ${b.textContent || ''}`;
     // Classic view uses links ("Expand Up" / "Expand Down", 20 lines each).
-    const buttons = [...fileEl.querySelectorAll('button, a')].filter(
-      (b) =>
-        !b.hasAttribute('aria-expanded') &&
-        !b.disabled &&
-        b.offsetParent !== null &&
-        /expand/i.test(label(b)) &&
-        !/collapse/i.test(label(b))
+    return (
+      !b.hasAttribute('aria-expanded') &&
+      !b.disabled &&
+      b.offsetParent !== null &&
+      /expand/i.test(label) &&
+      !/collapse/i.test(label)
     );
-    const all = buttons.filter((b) => /\ball\b/i.test(label(b)));
-    const pick = all.length ? all : buttons;
-    pick.forEach((b) => b.click());
-    return pick.length;
+  }
+
+  // Click only the expand controls of the hidden section that contains `line`:
+  // the ones sitting between the last drawn line before it and the first after.
+  function clickExpandersFor(fileEl, line) {
+    const nodes = [...fileEl.querySelectorAll(`${NUM_CELL}, button, a`)];
+    const seq = []; // { n } for drawn right-side lines, { e } for expand controls
+    for (const node of nodes) {
+      if (node.matches('button, a')) {
+        if (isExpander(node)) seq.push({ e: node });
+      } else {
+        const n = rightLineNumber(node);
+        if (n != null) seq.push({ n });
+      }
+    }
+    let before = 0;
+    const picks = [];
+    seq.forEach((item, i) => {
+      if (item.n != null) {
+        before = item.n;
+        return;
+      }
+      const after = seq.slice(i + 1).find((x) => x.n != null)?.n ?? Infinity;
+      if (before < line && line < after) picks.push(item.e);
+    });
+    picks.forEach((b) => b.click());
+    return picks.length;
   }
 
   // Lowest and highest line numbers of this file currently drawn.
@@ -704,7 +744,7 @@
           // Hidden unchanged line: open hidden sections until it appears.
           // Stop after several rounds in a row find nothing left to expand.
           if (hidden && i >= 3 && i % 3 === 0 && emptyExpandRounds < 5) {
-            const clicks = clickExpanders(findFileEl(sha, file) || fileEl);
+            const clicks = clickExpandersFor(findFileEl(sha, file) || fileEl, line);
             emptyExpandRounds = clicks ? 0 : emptyExpandRounds + 1;
           }
           // Long file: step toward the line until GitHub draws it.

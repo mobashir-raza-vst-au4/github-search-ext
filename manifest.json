@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Full-File Search for GitHub",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Search all of a large file or pull request diff on GitHub, including lines Cmd+F / Ctrl+F can't see. Find changed files by name.",
   "homepage_url": "https://github.com/mobashir-raza-vst-au4/github-search-ext",
   "icons": {
