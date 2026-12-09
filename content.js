@@ -23,7 +23,14 @@
     }
     const pr = path.match(PR_RE);
     if (pr) {
-      return { kind: 'pr', key: pr[1], url: `${pr[1]}.diff`, label: 'Search PR changes' };
+      return {
+        kind: 'pr',
+        key: pr[1],
+        url: `${pr[1]}.diff`,
+        patchUrl: `${pr[1]}.patch`,
+        repo: pr[1].replace(/\/pull\/\d+$/, ''),
+        label: 'Search PR changes',
+      };
     }
     return null;
   }
@@ -56,6 +63,41 @@
     }
     cache.set(info.key, data);
     return data;
+  }
+
+  // The diff only has changed lines plus a little context. To search the
+  // unchanged lines GitHub hides between changes, fetch each modified file at
+  // the pull request's newest commit and add its hidden lines to the data.
+  const MAX_FULL_FILES = 300;
+  const MAX_FULL_FILE_CHARS = 5_000_000;
+
+  async function loadHiddenLines(info, data, onProgress) {
+    if (data.hidden) return data.hidden; // already loading or loaded
+    data.hidden = (async () => {
+      const files = data.files.filter((f) => data.fileStatus[f] === 'modified').slice(0, MAX_FULL_FILES);
+      if (!files.length) return { done: 0, total: 0 };
+      const sha = GHFS.headShaFromPatch(await fetchText(info.patchUrl));
+      if (!sha) throw new Error("couldn't find the pull request's latest commit");
+      const encode = (f) => f.split('/').map(encodeURIComponent).join('/');
+      let done = 0;
+      let next = 0;
+      const worker = async () => {
+        while (next < files.length) {
+          const f = files[next++];
+          try {
+            const text = await fetchText(`${info.repo}/raw/${sha}/${encode(f)}`);
+            if (text.length <= MAX_FULL_FILE_CHARS && !text.includes('\u0000')) GHFS.addHiddenLines(data, f, text);
+          } catch {
+            /* skip this file; its changed lines are still searchable */
+          }
+          done++;
+          onProgress(done, files.length);
+        }
+      };
+      await Promise.all([worker(), worker(), worker(), worker()]);
+      return { done, total: files.length };
+    })();
+    return data.hidden;
   }
 
   // ---------- UI ----------
@@ -165,9 +207,32 @@
       state.data = data;
       setStatus('');
       runSearch();
+      if (info.kind === 'pr') startHiddenLines(info, data, token);
     } catch (err) {
       if (token === loadToken) setStatus(`Couldn't load: ${err.message}`, true);
     }
+  }
+
+  function startHiddenLines(info, data, token) {
+    let lastRefresh = 0;
+    const live = () => token === loadToken && state.data === data;
+    loadHiddenLines(info, data, (done, total) => {
+      if (!live()) return;
+      setStatus(`Searching unchanged lines too… ${done} / ${total} files`);
+      // Refresh results now and then while files arrive, keeping the selection.
+      if (done === total || Date.now() - lastRefresh > 700) {
+        lastRefresh = Date.now();
+        runSearch({ keepSelection: true });
+      }
+    })
+      .then(() => {
+        if (!live()) return;
+        if (/^Searching unchanged/.test(panel.status.textContent)) setStatus('');
+        runSearch({ keepSelection: true });
+      })
+      .catch((err) => {
+        if (live()) setStatus(`Unchanged lines aren't searched: ${err.message}`, true);
+      });
   }
 
   function hidePanel() {
@@ -193,27 +258,42 @@
     if (panelOpen()) panel.input.focus({ preventScroll: true });
   }
 
-  function runSearch() {
+  // A stable identity for a match, to keep it selected when results refresh.
+  function matchKey(m) {
+    if (!m) return null;
+    if (m.type === 'file') return `f:${m.file}`;
+    const x = state.data.meta?.[m.index];
+    return x ? `l:${x.file}:${x.side}${x.line}:${m.col}` : `l:${m.index}:${m.col}`;
+  }
+
+  function runSearch({ keepSelection = false } = {}) {
     if (!panel || !state.data) return;
+    const prevKey = keepSelection ? matchKey(state.matches[state.current]) : null;
+    const listScroll = panel.list.scrollTop;
     const opts = {
       caseSensitive: pressed(panel.caseBtn),
       wholeWord: pressed(panel.wordBtn),
       regex: pressed(panel.regexBtn),
     };
     const result = GHFS.searchLines(state.data.lines, panel.input.value, opts);
+    if (state.data.meta) GHFS.sortDiffMatches(result.matches, state.data);
     const fileHits = state.data.files
       ? GHFS.searchFiles(state.data.files, panel.input.value, opts).map((h) => ({ ...h, type: 'file' }))
       : [];
     state.matches = fileHits.concat(result.matches);
-    state.current = -1;
+    state.current = prevKey ? state.matches.findIndex((m) => matchKey(m) === prevKey) : -1;
     state.key = searchKey();
 
     if (result.error) setStatus(`Invalid regex: ${result.error}`, true);
     else if (result.truncated) setStatus(`Showing the first ${GHFS.MAX_RESULTS} matches.`);
-    else setStatus('');
+    else if (!/^Searching unchanged/.test(panel.status.textContent)) setStatus('');
 
     renderList();
     updateCount();
+    if (keepSelection) {
+      panel.list.scrollTop = listScroll;
+      panel.list.querySelector(`.ghfs-item[data-i="${state.current}"]`)?.classList.add('ghfs-active');
+    }
   }
 
   function snippet(line, m) {
@@ -292,10 +372,13 @@
           lastFile = info.file;
           frag.append(el('div', { class: 'ghfs-file', title: info.file }, info.file));
         }
-        lnLabel = `${info.kind === '-' ? '−' : info.kind === '+' ? '+' : ' '}${info.line}`;
-        kindClass = info.kind === '+' ? ' ghfs-add' : info.kind === '-' ? ' ghfs-del' : '';
+        const mark = { '-': '−', '+': '+', '~': '⋯' }[info.kind] || ' ';
+        lnLabel = `${mark}${info.line}`;
+        kindClass = { '+': ' ghfs-add', '-': ' ghfs-del', '~': ' ghfs-hidden' }[info.kind] || '';
       }
-      const row = el('div', { class: `ghfs-item${kindClass}`, 'data-i': String(i) }, [
+      const rowProps = { class: `ghfs-item${kindClass}`, 'data-i': String(i) };
+      if (meta?.[m.index]?.kind === '~') rowProps.title = 'Unchanged line, hidden in the diff. Opening it expands that section.';
+      const row = el('div', rowProps, [
         el('span', { class: 'ghfs-ln' }, lnLabel),
         el('span', { class: 'ghfs-snip' }, snippet(text, m)),
       ]);
@@ -355,7 +438,7 @@
       jumpToFile(m.file);
     } else if (state.data.meta) {
       const info = state.data.meta[m.index];
-      jumpToDiffLine(info.file, info.side, info.line);
+      jumpToDiffLine(info.file, info.side, info.line, info.kind === '~');
     } else {
       setHash(`L${m.index + 1}`);
     }
@@ -468,6 +551,25 @@
     return clicked;
   }
 
+  // Click GitHub's "expand" buttons in a file to reveal hidden unchanged lines.
+  // Prefers "expand all" style buttons; skips file collapse/expand toggles.
+  function clickExpanders(fileEl) {
+    const label = (b) => `${b.getAttribute('aria-label') || ''} ${b.title || ''} ${b.textContent || ''}`;
+    // Classic view uses links ("Expand Up" / "Expand Down", 20 lines each).
+    const buttons = [...fileEl.querySelectorAll('button, a')].filter(
+      (b) =>
+        !b.hasAttribute('aria-expanded') &&
+        !b.disabled &&
+        b.offsetParent !== null &&
+        /expand/i.test(label(b)) &&
+        !/collapse/i.test(label(b))
+    );
+    const all = buttons.filter((b) => /\ball\b/i.test(label(b)));
+    const pick = all.length ? all : buttons;
+    pick.forEach((b) => b.click());
+    return pick.length;
+  }
+
   // Lowest and highest line numbers of this file currently drawn.
   function drawnRange(fileEl) {
     let min = Infinity;
@@ -572,7 +674,7 @@
     }
   }
 
-  async function jumpToDiffLine(file, side, line) {
+  async function jumpToDiffLine(file, side, line, hidden = false) {
     const sha = await sha256Hex(file);
     const token = ++jumpToken;
     const stale = () => token !== jumpToken;
@@ -592,12 +694,19 @@
       if (fileEl) {
         fileEl.scrollIntoView({ block: 'start' });
         let expanded = false;
-        for (let i = 0; i < 40 && !target; i++) {
+        let emptyExpandRounds = 0;
+        for (let i = 0; i < (hidden ? 90 : 40) && !target; i++) {
           await sleep(100);
           if (stale()) return;
           target = find();
           if (target) break;
           if (!expanded && i >= 2) expanded = expandFile(fileEl) || true;
+          // Hidden unchanged line: open hidden sections until it appears.
+          // Stop after several rounds in a row find nothing left to expand.
+          if (hidden && i >= 3 && i % 3 === 0 && emptyExpandRounds < 5) {
+            const clicks = clickExpanders(findFileEl(sha, file) || fileEl);
+            emptyExpandRounds = clicks ? 0 : emptyExpandRounds + 1;
+          }
           // Long file: step toward the line until GitHub draws it.
           if (i >= 5 && i % 2 === 1) {
             const range = drawnRange(fileEl);
@@ -610,7 +719,12 @@
     if (stale()) return;
 
     if (!target) {
-      setStatus(`Couldn't show ${file} line ${line}. GitHub isn't displaying that part of the diff.`, true);
+      setStatus(
+        hidden
+          ? `Couldn't open the hidden section with ${file} line ${line}. Expand it in the diff, then try again.`
+          : `Couldn't show ${file} line ${line}. GitHub isn't displaying that part of the diff.`,
+        true
+      );
       restoreFocus();
       return;
     }

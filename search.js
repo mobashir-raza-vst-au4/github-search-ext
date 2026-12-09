@@ -74,6 +74,7 @@
     const lines = [];
     const meta = [];
     const files = []; // every file in the diff, in order
+    const status = []; // per file: 'modified' | 'added' | 'deleted' | 'binary'
     let fileIdx = -1;
     let file = null;
     const setFile = (name) => {
@@ -93,6 +94,7 @@
         const m = l.match(/^diff --git (?:"?a\/)(.+?)"? (?:"?b\/)(.+?)"?$/);
         fileIdx = files.length;
         files.push(m ? m[2] : '');
+        status.push('modified');
         setFile(m ? m[2] : null);
         continue;
       }
@@ -105,6 +107,12 @@
           if (p !== '/dev/null' && !files[fileIdx]) setFile(p.replace(/^a\//, ''));
         } else if (l.startsWith('rename to ')) {
           setFile(l.slice('rename to '.length));
+        } else if (l.startsWith('new file mode')) {
+          status[fileIdx] = 'added';
+        } else if (l.startsWith('deleted file mode')) {
+          status[fileIdx] = 'deleted';
+        } else if (l.startsWith('Binary files ') || l === 'GIT binary patch') {
+          status[fileIdx] = 'binary';
         }
       }
       if (l.startsWith('@@')) {
@@ -121,14 +129,17 @@
       const c = l[0];
       if (c === '+') {
         lines.push(l.slice(1));
-        meta.push({ file, side: 'R', line: newLn++, kind: '+' });
+        meta.push({ file, side: 'R', line: newLn, kind: '+', pos: newLn });
+        newLn++;
       } else if (c === '-') {
         lines.push(l.slice(1));
-        meta.push({ file, side: 'L', line: oldLn++, kind: '-' });
+        // A removed line sits just before the new file's current line.
+        meta.push({ file, side: 'L', line: oldLn++, kind: '-', pos: newLn - 0.5 });
       } else if (c === ' ' || l === '') {
         // Some tools strip the space from empty context lines.
         lines.push(l.slice(1));
-        meta.push({ file, side: 'R', line: newLn++, kind: ' ' });
+        meta.push({ file, side: 'R', line: newLn, kind: ' ', pos: newLn });
+        newLn++;
         oldLn++;
       } else if (c === '\\') {
         // "\ No newline at end of file"
@@ -136,7 +147,53 @@
         inHunk = false; // anything else ends the hunk
       }
     }
-    return { lines, meta, files: files.filter(Boolean) };
+    const fileStatus = {};
+    files.forEach((f, i) => f && (fileStatus[f] = status[i]));
+    return { lines, meta, files: files.filter(Boolean), fileStatus };
+  }
+
+  // Add a changed file's lines that the diff doesn't show (the unchanged lines
+  // GitHub hides between hunks) to parsed diff data, so they can be searched.
+  // `fullText` is the file at the pull request's head commit.
+  // Adds entries with kind '~' (hidden). Returns how many lines were added.
+  function addHiddenLines(data, file, fullText) {
+    const shown = new Set();
+    data.meta.forEach((m) => m.file === file && m.side === 'R' && shown.add(m.line));
+    const fileLines = fullText.split(/\r?\n/);
+    if (fileLines.length && fileLines[fileLines.length - 1] === '') fileLines.pop();
+    let added = 0;
+    fileLines.forEach((text, i) => {
+      const line = i + 1;
+      if (shown.has(line)) return;
+      data.lines.push(text);
+      data.meta.push({ file, side: 'R', line, kind: '~', pos: line });
+      added++;
+    });
+    return added;
+  }
+
+  // Order line matches by file (diff order), then position in the file.
+  function sortDiffMatches(matches, data) {
+    const order = new Map(data.files.map((f, i) => [f, i]));
+    return matches.sort((a, b) => {
+      const ma = data.meta[a.index];
+      const mb = data.meta[b.index];
+      return (
+        (order.get(ma.file) ?? 1e9) - (order.get(mb.file) ?? 1e9) ||
+        ma.pos - mb.pos ||
+        a.index - b.index ||
+        a.col - b.col
+      );
+    });
+  }
+
+  // The newest commit in a pull request's .patch (its "From <sha>" lines are in order).
+  function headShaFromPatch(patchText) {
+    let last = null;
+    const re = /^From ([0-9a-f]{40}) /gm;
+    let m;
+    while ((m = re.exec(patchText)) !== null) last = m[1];
+    return last;
   }
 
   // Match file paths against the query. Plain text is a substring match,
@@ -168,7 +225,7 @@
     return hits.sort((a, b) => inBase(a) - inBase(b) || a.file.length - b.file.length);
   }
 
-  const api = { buildRegex, searchLines, searchText, parseDiff, searchFiles, escapeRegex, MAX_RESULTS };
+  const api = { buildRegex, searchLines, searchText, parseDiff, searchFiles, addHiddenLines, sortDiffMatches, headShaFromPatch, escapeRegex, MAX_RESULTS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GHFS = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

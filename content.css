@@ -120,3 +120,4 @@
 .ghfs-fname { font-weight: 600; }
 .ghfs-count { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ghfs-ver { font-size: 11px; color: var(--fgColor-muted, #59636e); margin-right: 4px; }
+.ghfs-hidden .ghfs-ln { color: var(--fgColor-muted, #59636e); font-style: italic; }

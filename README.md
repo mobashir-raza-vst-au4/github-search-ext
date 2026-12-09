@@ -12,6 +12,8 @@ file or pull request diff, searches all of it, and jumps to each match.
 - **Pull request "Files changed"** (`.../pull/<n>/files` or `/changes`): search every
   changed line across all files. Results are grouped by file, showing `+12` (added),
   `−12` (removed) or ` 12` (unchanged context).
+- **Unchanged lines too:** in a PR, also searches the unchanged lines GitHub hides
+  between changes (marked `⋯`), and expands the hidden section when you jump to one.
 - **Find files by name** in a PR: type `qr-decoder.ts`, a full path, or a few letters
   in order (`qrdec`). Matching files are listed first under **Files**.
 - Opens collapsed files ("Load diff") and brings back files GitHub has unloaded

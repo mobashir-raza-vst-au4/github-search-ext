@@ -9,11 +9,11 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     sendResponse({ ok: false, error: 'Bad URL' });
     return;
   }
-  // Only ever fetch a GitHub raw file or a pull request's .diff.
+  // Only ever fetch a GitHub raw file or a pull request's .diff / .patch.
   const allowed =
-    /^\/[^/]+\/[^/]+\/raw\//.test(url.pathname) || /^\/[^/]+\/[^/]+\/pull\/\d+\.diff$/.test(url.pathname);
+    /^\/[^/]+\/[^/]+\/raw\//.test(url.pathname) || /^\/[^/]+\/[^/]+\/pull\/\d+\.(diff|patch)$/.test(url.pathname);
   if (url.origin !== 'https://github.com' || !allowed) {
-    sendResponse({ ok: false, error: 'Refused: not a GitHub raw file or PR diff URL' });
+    sendResponse({ ok: false, error: 'Refused: not a GitHub raw file or PR diff/patch URL' });
     return;
   }
   fetch(url.href, { credentials: 'include' })
