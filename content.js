@@ -51,36 +51,63 @@
     return resp.text;
   }
 
-  async function loadData(info) {
-    if (cache.has(info.key)) return cache.get(info.key);
-    const text = await fetchText(info.url);
-    let data;
-    if (info.kind === 'blob') {
-      data = { lines: text.split(/\r?\n/) };
-    } else {
-      data = GHFS.parseDiff(text);
-      if (!data.lines.length && !data.files.length) throw new Error('The diff is empty or too large for GitHub to serve');
-    }
-    cache.set(info.key, data);
-    return data;
+  // Loads are shared: the page starts one in the background as soon as a PR's
+  // "Files changed" page opens, and the search panel reuses it.
+  const loads = new Map(); // page key -> Promise<data>
+
+  function loadData(info) {
+    if (loads.has(info.key)) return loads.get(info.key);
+    const p = (async () => {
+      // For a PR, find the newest commit (needed for full files) at the same
+      // time as downloading the diff, instead of one after the other.
+      const headSha =
+        info.kind === 'pr' ? fetchText(info.patchUrl).then((t) => GHFS.headShaFromPatch(t)) : null;
+      headSha?.catch(() => {}); // handled where it is awaited
+      const text = await fetchText(info.url);
+      let data;
+      if (info.kind === 'blob') {
+        data = { lines: text.split(/\r?\n/) };
+      } else {
+        data = GHFS.parseDiff(text);
+        if (!data.lines.length && !data.files.length) throw new Error('The diff is empty or too large for GitHub to serve');
+        data.headSha = headSha;
+        loadHiddenLines(info, data).catch(() => {}); // errors are shown when the panel opens
+      }
+      cache.set(info.key, data);
+      return data;
+    })();
+    loads.set(info.key, p);
+    p.catch(() => loads.delete(info.key)); // allow a retry after a failure
+    return p;
   }
 
   // The diff only has changed lines plus a little context. To search the
   // unchanged lines GitHub hides between changes, fetch each modified file at
   // the pull request's newest commit and add its hidden lines to the data.
+  // Progress is reported through data.onProgress, which the open panel sets.
   const MAX_FULL_FILES = 300;
   const MAX_FULL_FILE_CHARS = 5_000_000;
+  const FILE_FETCHES_AT_ONCE = 8;
 
-  async function loadHiddenLines(info, data, onProgress) {
+  function loadHiddenLines(info, data) {
     if (data.hidden) return data.hidden; // already loading or loaded
-    data.hiddenLoading = true;
+    const files = data.files.filter((f) => data.fileStatus[f] === 'modified').slice(0, MAX_FULL_FILES);
+    data.hiddenLoading = files.length > 0;
+    data.progress = { done: 0, total: files.length };
     data.hidden = (async () => {
-      const files = data.files.filter((f) => data.fileStatus[f] === 'modified').slice(0, MAX_FULL_FILES);
-      if (!files.length) return { done: 0, total: 0 };
-      const sha = GHFS.headShaFromPatch(await fetchText(info.patchUrl));
+      if (!files.length) return data.progress;
+      let sha = null;
+      try {
+        sha = await data.headSha;
+      } catch {
+        /* retried below */
+      }
+      if (!sha) {
+        data.headSha = fetchText(info.patchUrl).then((t) => GHFS.headShaFromPatch(t));
+        sha = await data.headSha;
+      }
       if (!sha) throw new Error("couldn't find the pull request's latest commit");
       const encode = (f) => f.split('/').map(encodeURIComponent).join('/');
-      let done = 0;
       let next = 0;
       const worker = async () => {
         while (next < files.length) {
@@ -91,12 +118,12 @@
           } catch {
             /* skip this file; its changed lines are still searchable */
           }
-          done++;
-          onProgress(done, files.length);
+          data.progress.done++;
+          data.onProgress?.();
         }
       };
-      await Promise.all([worker(), worker(), worker(), worker()]);
-      return { done, total: files.length };
+      await Promise.all(Array.from({ length: Math.min(FILE_FETCHES_AT_ONCE, files.length) }, worker));
+      return data.progress;
     })();
     data.hidden.then(
       () => (data.hiddenLoading = false),
@@ -215,25 +242,33 @@
       if (token !== loadToken) return;
       state.data = data;
       setStatus('');
+      if (info.kind === 'pr') watchHiddenLines(info, data, token);
       runSearch();
-      if (info.kind === 'pr') startHiddenLines(info, data, token);
     } catch (err) {
       if (token === loadToken) setStatus(`Couldn't load: ${err.message}`, true);
     }
   }
 
-  function startHiddenLines(info, data, token) {
+  // Show progress while unchanged lines load (possibly already started in the
+  // background), and refresh results as files arrive.
+  function watchHiddenLines(info, data, token) {
     let lastRefresh = 0;
-    const live = () => token === loadToken && state.data === data;
-    loadHiddenLines(info, data, (done, total) => {
+    const live = () => token === loadToken && state.data === data && panel;
+    const showProgress = () => {
+      const { done, total } = data.progress || {};
+      if (data.hiddenLoading && total) setStatus(`Searching unchanged lines too… ${done} / ${total} files`);
+    };
+    data.onProgress = () => {
       if (!live()) return;
-      setStatus(`Searching unchanged lines too… ${done} / ${total} files`);
+      showProgress();
       // Refresh results now and then while files arrive, keeping the selection.
-      if (done === total || Date.now() - lastRefresh > 700) {
+      if (Date.now() - lastRefresh > 600) {
         lastRefresh = Date.now();
         runSearch({ keepSelection: true });
       }
-    })
+    };
+    showProgress();
+    loadHiddenLines(info, data)
       .then(() => {
         if (!live()) return;
         if (/^Searching unchanged/.test(panel.status.textContent)) setStatus('');
@@ -811,12 +846,27 @@
     true
   );
 
+  // Start loading a PR's diff and files in the background shortly after its
+  // "Files changed" page opens, so the panel is ready when it's opened.
+  let prefetchTimer = null;
+  function schedulePrefetch() {
+    clearTimeout(prefetchTimer);
+    const info = pageInfo();
+    if (info?.kind !== 'pr' || loads.has(info.key)) return;
+    prefetchTimer = setTimeout(() => {
+      const now = pageInfo();
+      if (now?.key === info.key && document.visibilityState === 'visible') loadData(now).catch(() => {});
+    }, 1000);
+  }
+
   // GitHub changes pages without full reloads; watch the URL.
   let lastKey = pageInfo()?.key ?? null;
+  schedulePrefetch();
   setInterval(() => {
     const key = pageInfo()?.key ?? null;
     if (key !== lastKey) {
       lastKey = key;
+      schedulePrefetch();
       loadToken++;
       state = { matches: [], data: null, current: -1 };
       if (panel) {

@@ -1,16 +1,22 @@
 # Privacy Policy: Full-File Search for GitHub
 
-_Last updated: 5 December 2026_
+_Last updated: 9 December 2026_
 
 Full-File Search for GitHub is a browser extension that lets you search the full
 contents of a file or pull request diff on github.com.
 
 ## What the extension accesses
-When you open the search panel on a GitHub file page or pull request page, the
-extension downloads that file's raw text, or that pull request's diff, **from
-GitHub** (github.com, raw.githubusercontent.com, patch-diff.githubusercontent.com),
-using your existing GitHub sign-in. This is the same content you are already
-viewing, and it is needed so the extension can search all of it.
+On a GitHub file page, when you open the search panel, the extension downloads
+that file's raw text **from GitHub**.
+
+On a pull request's "Files changed" page, it starts this in the background shortly
+after the page opens, so search is ready when you need it. It downloads, **from
+GitHub**, the pull request's diff and patch, and the full text of the files the pull
+request changes, so it can also search the unchanged lines GitHub hides.
+
+These come from github.com, raw.githubusercontent.com and
+patch-diff.githubusercontent.com, using your existing GitHub sign-in. This is the
+same content you are already viewing on GitHub.
 
 ## What the extension does with it
 - The text is searched **locally in your browser** and held in memory only while

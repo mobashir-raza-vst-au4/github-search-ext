@@ -32,6 +32,7 @@ ON A PULL REQUEST'S "FILES CHANGED" PAGE
 • Search every changed line across all files in the PR
 • Results grouped by file, marked as added (+), removed (−) or unchanged
 • Find files by name: type "qr-decoder.ts", a full path, or just a few letters in order ("qrdec")
+• Also searches the unchanged lines GitHub hides between changes, and opens that section when you jump to one
 • Opens collapsed files ("Load diff") and brings back files GitHub has unloaded, then jumps to the line
 
 OPTIONS
@@ -73,7 +74,7 @@ https://github.com/mobashir-raza-vst-au4/github-search-ext/blob/main/PRIVACY.md
 Lets users search the complete contents of a file or pull request diff on github.com, including lines GitHub has not rendered, and jump to each match.
 
 **Host permission justification** (github.com, raw.githubusercontent.com, patch-diff.githubusercontent.com)
-The extension adds its search panel to github.com file and pull request pages. To search content GitHub hasn't rendered, it downloads the raw file (github.com/…/raw/…, which redirects to raw.githubusercontent.com) or the pull request diff (github.com/…/pull/N.diff, which redirects to patch-diff.githubusercontent.com). It only accesses GitHub, only for the page the user is viewing, and only when the user opens the panel.
+The extension adds its search panel to github.com file and pull request pages. To search content GitHub hasn't rendered, it downloads the raw file (github.com/…/raw/…, which redirects to raw.githubusercontent.com) or the pull request diff (github.com/…/pull/N.diff, which redirects to patch-diff.githubusercontent.com). It only accesses GitHub, and only for the file or pull request the user is viewing. On pull request pages it also downloads the full text of the changed files at the PR's latest commit (the .patch, then github.com/…/raw/<commit>/…), so the unchanged lines GitHub hides can be searched; this starts in the background when the page opens so search is ready.
 
 **Remote code:** No, I am not using remote code. (All JavaScript is in the package.)
 
